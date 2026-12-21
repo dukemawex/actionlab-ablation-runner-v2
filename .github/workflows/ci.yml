@@ -41,7 +41,27 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: pip install -e .[dev]
-      - run: pip-audit
+      - name: Audit dependencies and annotate vulnerabilities
+        shell: bash
+        run: |
+          set +e
+          pip-audit --format json --output /tmp/pip-audit.json --progress-spinner off
+          status=$?
+          set -e
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          payload = json.loads(Path('/tmp/pip-audit.json').read_text())
+          dependencies = payload.get('dependencies', []) if isinstance(payload, dict) else payload
+          for dependency in dependencies:
+              for vulnerability in dependency.get('vulns', []):
+                  fixed = ', '.join(vulnerability.get('fix_versions', [])) or 'no fixed version listed'
+                  message = f"{dependency['name']} {dependency['version']}: {vulnerability['id']}; {fixed}"
+                  safe = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error file=pyproject.toml::{safe}')
+          PY
+          exit "$status"
       - run: cyclonedx-py environment -o sbom.json
       - uses: actions/upload-artifact@v4
         with:
