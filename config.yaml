@@ -4,6 +4,11 @@ experiment:
   runs_per_variant: 5
   max_workers: 4
   base_seed: 1337
+  mode: simulation  # Synthetic formula output only; never empirical model training.
+  baseline:
+    optimizer: adam
+    lr: 0.001
+    dropout: 0.1
   metrics:
     - accuracy
     - f1

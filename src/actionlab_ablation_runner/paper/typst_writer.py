@@ -5,12 +5,21 @@ from pathlib import Path
 from actionlab_ablation_runner.schemas import GeminiSection
 
 
-def write_typst(section: GeminiSection, out_file: Path) -> None:
+def write_typst(section: GeminiSection, out_file: Path, *, empirical: bool = False) -> None:
+    """Write a report with an explicit evidence label.
+
+    Simulation output is never allowed to masquerade as an empirical paper.
+    """
     out_file.parent.mkdir(parents=True, exist_ok=True)
     citations = "\n".join(f"- {url}" for url in section.citations)
-    content = f"""= ActionLab Ablation Report
+    title = "ActionLab Ablation Report" if empirical else "ActionLab Simulated Ablation Report"
+    evidence_warning = "" if empirical else (
+        "> *Simulation only:* these values come from a synthetic formula, not from "
+        "model training or a dataset. They are not empirical research findings.\n\n"
+    )
+    content = f"""= {title}
 
-== Abstract
+{evidence_warning}== Abstract
 {section.abstract}
 
 == Hypothesis Framing
@@ -34,4 +43,4 @@ def write_typst(section: GeminiSection, out_file: Path) -> None:
 == References
 {citations}
 """
-    out_file.write_text(content)
+    out_file.write_text(content, encoding="utf-8")

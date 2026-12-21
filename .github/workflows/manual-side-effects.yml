@@ -1,0 +1,68 @@
+name: Manual side-effecting jobs
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_side_effects:
+        description: 'Authorize paid API calls or Pages deployment'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  live-api-integration:
+    if: inputs.confirm_side_effects
+    runs-on: ubuntu-latest
+    environment: live-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e .[dev]
+      - run: pytest -o addopts='' -m integration tests/integration/test_live_research_apis.py
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+  full-simulated-pipeline:
+    if: inputs.confirm_side_effects
+    runs-on: ubuntu-latest
+    environment: live-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e .[dev]
+      - run: actionlab run --config config.yaml
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - run: test -f artifacts/paper.typ
+
+  deploy-pages:
+    if: inputs.confirm_side_effects
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -e .[dev]
+      - run: mkdocs build --strict
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

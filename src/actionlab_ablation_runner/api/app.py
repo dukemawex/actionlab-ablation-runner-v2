@@ -21,6 +21,12 @@ def latest_results() -> dict[str, Any]:
     stats_file = base / "stat_tests.json"
     if not metrics_file.exists():
         raise HTTPException(status_code=404, detail="No experiments have been run yet.")
-    metrics = json.loads(metrics_file.read_text())
-    stats = json.loads(stats_file.read_text()) if stats_file.exists() else []
-    return {"metrics": metrics, "stat_tests": stats}
+    metadata_file = base / "run_metadata.json"
+    metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
+    stats = json.loads(stats_file.read_text(encoding="utf-8")) if stats_file.exists() else []
+    metadata = (
+        json.loads(metadata_file.read_text(encoding="utf-8"))
+        if metadata_file.exists()
+        else {"empirical": False, "warning": "Legacy artifacts have no provenance metadata"}
+    )
+    return {"metrics": metrics, "stat_tests": stats, "run_metadata": metadata}
