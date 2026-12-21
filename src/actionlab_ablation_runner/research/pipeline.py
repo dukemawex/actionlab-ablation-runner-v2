@@ -21,7 +21,7 @@ def collect_sources(config: Config, out_dir: Path, client: TavilyClient) -> list
     resolved = list(unique.values())
     if len(resolved) < config.research.min_sources:
         raise RuntimeError(
-            f"Insufficient high-quality sources: "
+            f"Insufficient provided sources: "
             f"found {len(resolved)}, required {config.research.min_sources}"
         )
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -39,10 +39,13 @@ def generate_paper_sections(
     openrouter: OpenRouterClient,
 ) -> GeminiSection:
     sources = collect_sources(config, out_dir, tavily)
-    grouped = (
-        ablations_frame.groupby("variant")[["accuracy", "f1"]]
-        .mean()
-        .sort_values("accuracy", ascending=False)
+    metric_names = config.experiment.metrics
+    grouped = ablations_frame.groupby("variant")[metric_names].mean()
+    section = synthesize_research(
+        sources,
+        grouped.to_markdown(),
+        out_dir,
+        openrouter,
+        empirical=False,
     )
-    section = synthesize_research(sources, grouped.to_markdown(), out_dir, openrouter)
     return section
